@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 
 	"github.com/hegner123/stressor/internal/config"
 	"github.com/hegner123/stressor/internal/metrics"
@@ -33,6 +34,8 @@ func Connect(connStr string) (*sql.DB, error) {
 }
 
 // EnsureSchema creates the test_results table if it does not exist.
+// Handles the Postgres race condition where concurrent CREATE TABLE IF NOT
+// EXISTS can fail with a duplicate key error on implicit type creation.
 func EnsureSchema(ctx context.Context, db *sql.DB) error {
 	query := `CREATE TABLE IF NOT EXISTS test_results (
 		test_id      TEXT PRIMARY KEY,
@@ -44,6 +47,12 @@ func EnsureSchema(ctx context.Context, db *sql.DB) error {
 	)`
 	_, err := db.ExecContext(ctx, query)
 	if err != nil {
+		// Concurrent CREATE TABLE IF NOT EXISTS can race on pg_type creation.
+		// Error code 23505 (unique_violation) on pg_type means the table
+		// already exists — safe to ignore.
+		if isDuplicateKeyError(err) {
+			return nil
+		}
 		return fmt.Errorf("storage.EnsureSchema: %w", err)
 	}
 	return nil
@@ -156,4 +165,13 @@ func FlushResults(ctx context.Context, db *sql.DB, items []FlushItem, log *slog.
 	}
 
 	return inserted, nil
+}
+
+// isDuplicateKeyError checks if a Postgres error is a unique_violation (23505).
+func isDuplicateKeyError(err error) bool {
+	var pgErr *pq.Error
+	if errors.As(err, &pgErr) {
+		return pgErr.Code == "23505"
+	}
+	return false
 }

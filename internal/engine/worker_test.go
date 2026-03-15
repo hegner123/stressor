@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,6 +65,32 @@ func TestBuildHTTPClient(t *testing.T) {
 			t.Errorf("status = %d, want 301 (redirect captured, not followed)", resp.StatusCode)
 		}
 	})
+}
+
+// TestExecuteRequest_UserAgent verifies that all outgoing requests include
+// the stressor User-Agent header for traffic identification.
+func TestExecuteRequest_UserAgent(t *testing.T) {
+	var receivedUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedUA = r.Header.Get("User-Agent")
+		w.WriteHeader(200)
+	}))
+	defer srv.Close()
+
+	cfg := config.TestConfig{
+		Concurrency: 1,
+		Timeout:     config.HumanDuration{Duration: 5 * time.Second},
+	}
+	client := BuildHTTPClient(cfg)
+
+	ExecuteRequest(context.Background(), client, "GET", srv.URL, nil, "")
+
+	if !strings.Contains(receivedUA, "stressor/") {
+		t.Errorf("User-Agent = %q, want to contain 'stressor/'", receivedUA)
+	}
+	if !strings.Contains(receivedUA, "(load-test)") {
+		t.Errorf("User-Agent = %q, want to contain '(load-test)'", receivedUA)
+	}
 }
 
 // TestCategorizeError verifies error classification.

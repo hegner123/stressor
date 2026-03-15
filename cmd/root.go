@@ -2,6 +2,8 @@ package main
 
 import (
 	"github.com/spf13/cobra"
+
+	"github.com/hegner123/stressor/internal/engine"
 )
 
 // Global flags.
@@ -19,6 +21,13 @@ var rootCmd = &cobra.Command{
 func init() {
 	rootCmd.PersistentFlags().BoolVar(&flagJSON, "json", false, "output results as JSON")
 	rootCmd.PersistentFlags().BoolVar(&flagVerbose, "verbose", false, "enable verbose request logging")
+
+	// Propagate build version to the engine for User-Agent header.
+	cobra.OnInitialize(func() {
+		if version != "" {
+			engine.Version = version
+		}
+	})
 }
 
 // Execute runs the root command.

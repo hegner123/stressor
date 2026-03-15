@@ -153,6 +153,12 @@ Server mode enforces parameter ceilings (configurable via flags):
 | Duration | 1 hour | `--max-duration` |
 | Concurrent tests | 1 | `--max-tests` |
 
+## Responsible Use
+
+This tool is intended for testing infrastructure you own or have explicit authorization to test. Unauthorized load testing against third-party services may violate laws and terms of service.
+
+All outgoing requests include a `User-Agent: stressor/<version> (load-test)` header so target servers can identify the traffic source.
+
 ## License
 
 [MIT](LICENSE)

@@ -15,6 +15,22 @@ import (
 	"github.com/hegner123/stressor/internal/config"
 )
 
+// Version is set by the engine at init time for the User-Agent header.
+var Version = "dev"
+
+// userAgent identifies stressor traffic so target servers can trace the source.
+func userAgent() string {
+	return fmt.Sprintf("stressor/%s (load-test)", Version)
+}
+
+// setDefaultHeaders applies the User-Agent header and any custom headers.
+func setDefaultHeaders(req *http.Request, headers map[string]string) {
+	req.Header.Set("User-Agent", userAgent())
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+}
+
 // BuildHTTPClient creates an HTTP client tuned for load testing.
 func BuildHTTPClient(cfg config.TestConfig) *http.Client {
 	keepAlive := cfg.ReuseConnections
@@ -118,9 +134,7 @@ func ExecuteRequest(ctx context.Context, client *http.Client, method string, url
 		return 0, 0, CategorizeError(err)
 	}
 
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
+	setDefaultHeaders(req, headers)
 
 	start := time.Now()
 	resp, err := client.Do(req)
@@ -150,9 +164,7 @@ func ExecuteRequestWithValidation(ctx context.Context, client *http.Client, meth
 		return 0, 0, CategorizeError(err)
 	}
 
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
+	setDefaultHeaders(req, headers)
 
 	start := time.Now()
 	resp, err := client.Do(req)
